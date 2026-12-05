@@ -1,0 +1,12 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Composer's bin proxy sets the path. The second form is for a clone of this package.
+require $GLOBALS['_composer_autoload_path'] ?? __DIR__ . '/../vendor/autoload.php';
+
+// The reports hold what the laws held, and they can run with a higher limit than this process.
+ini_set('memory_limit', '-1');
+
+exit(Lexlegis\Internal\Command\Command::run(array_slice($argv, 1)));

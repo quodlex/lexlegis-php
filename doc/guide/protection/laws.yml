@@ -1,0 +1,30 @@
+# Copy to .github/workflows/laws.yml.
+# List each branch that receives merges. Do not add a path filter or a condition:
+# a law job that does not run must not let a change merge.
+name: laws
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  laws:
+    name: laws
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Set php-version to the PHP version of your project.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      # Add the steps and environment variables that your tests need here. Laws need APP_ENV=testing.
+      - run: vendor/bin/lexlegis
+        env:
+          APP_ENV: testing

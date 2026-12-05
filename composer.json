@@ -1,0 +1,27 @@
+{
+  "name": "quodlex/lexlegis",
+  "description": "Search for call sequences that break the rules of your application.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": ["testing", "property-based testing", "stateful testing", "invariants", "phpunit", "laravel", "dev"],
+  "authors": [{ "name": "Mystery Digital Limited" }],
+  "homepage": "https://github.com/quodlex/lexlegis-php",
+  "support": { "issues": "https://github.com/quodlex/lexlegis-php/issues", "source": "https://github.com/quodlex/lexlegis-php" },
+  "require": {
+    "php": "^8.3",
+    "composer-runtime-api": "^2.0",
+    "phpunit/phpunit": "^12.5.11",
+    "rasuvaeff/property-testing-core": "~1.6.0"
+  },
+  "require-dev": {
+    "laravel/framework": "^12.0 || ^13.0",
+    "fakerphp/faker": "^1.23",
+    "mockery/mockery": "^1.6"
+  },
+  "suggest": {
+    "laravel/framework": "12 or 13, for Lexlegis\\Laravel\\Law"
+  },
+  "bin": ["bin/lexlegis"],
+  "autoload": { "psr-4": { "Lexlegis\\": "src/" } },
+  "autoload-dev": { "psr-4": { "Lexlegis\\Tests\\": "tests/" } }
+}

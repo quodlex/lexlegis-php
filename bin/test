@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs the tests on each supported Laravel version (ADR 0004).
+set -eu
+cd "$(dirname "$0")/.."
+[ -n "${GITHUB_TOKEN:-}" ] && export COMPOSER_AUTH="{\"github-oauth\":{\"github.com\":\"$GITHUB_TOKEN\"}}"
+run() { docker compose run --rm --user "$(id -u):$(id -g)" php "$@"; }
+for laravel in 12 13; do
+  echo "== Laravel $laravel"
+  run composer update --with "laravel/framework:^$laravel.0" --no-interaction --no-progress --quiet
+  run vendor/bin/phpunit
+done
+bin/e2e

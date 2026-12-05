@@ -1,0 +1,6 @@
+{
+  "repositories": [{ "type": "path", "url": "/app", "options": { "symlink": false } }],
+  "require-dev": { "quodlex/lexlegis": "*@dev" },
+  "minimum-stability": "dev",
+  "prefer-stable": true
+}
