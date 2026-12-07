@@ -1,0 +1,9 @@
+# Add these lines at the end of .github/CODEOWNERS. A later matching line replaces an earlier one.
+# Replace @your-org/law-approvers with people who have write access.
+/laws/               @your-org/law-approvers
+/phpunit.xml         @your-org/law-approvers
+/phpunit.dist.xml    @your-org/law-approvers
+/phpunit.xml.dist    @your-org/law-approvers
+/composer.json       @your-org/law-approvers
+/composer.lock       @your-org/law-approvers
+/.github/            @your-org/law-approvers

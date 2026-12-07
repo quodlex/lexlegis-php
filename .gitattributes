@@ -1,0 +1,17 @@
+* text=auto eol=lf
+
+# Not part of the installed package.
+/.github export-ignore
+/tests export-ignore
+/bin/e2e export-ignore
+/bin/test export-ignore
+/.editorconfig export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/Dockerfile export-ignore
+/docker-compose.yml export-ignore
+/phpunit.xml export-ignore
+/sonar-project.properties export-ignore
+/coverage.xml export-ignore

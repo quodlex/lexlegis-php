@@ -1,0 +1,35 @@
+name: sonar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    # A pull request from a fork has no secret, so it cannot run the scan.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install packages and run the tests with coverage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export COMPOSER_AUTH="{\"github-oauth\":{\"github.com\":\"$GITHUB_TOKEN\"}}"
+          UID_GID="$(id -u):$(id -g)"
+          export UID_GID
+          docker compose run --rm --user "$UID_GID" php composer install --no-interaction --no-progress
+          docker compose run --rm --user "$UID_GID" php php -d pcov.enabled=1 vendor/bin/phpunit --coverage-clover coverage.xml --coverage-filter src
+          # The container path is /app. The scanner needs the path on the runner.
+          sed -i "s#/app/#$GITHUB_WORKSPACE/#g" coverage.xml
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

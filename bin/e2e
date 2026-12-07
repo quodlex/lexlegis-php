@@ -1,0 +1,62 @@
+#!/bin/sh
+# End to end: a new project installs the package from a local path, then runs a law.
+# Without Laravel (LV-9), then in a fresh Laravel project that follows doc/guide/install.md.
+set -eu
+cd "$(dirname "$0")/.."
+[ -n "${GITHUB_TOKEN:-}" ] && export COMPOSER_AUTH="{\"github-oauth\":{\"github.com\":\"$GITHUB_TOKEN\"}}"
+docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" php sh -eu <<'IN'
+# $1 is the command that runs the faulty law.
+fails_readably() {
+  if out=$(LEXLEGIS_SEED=1 $1 2>&1); then echo "$out"; echo "e2e: the faulty wallet passed"; exit 1; fi
+  for text in 'Law balance_never_negative failed (reason: check): balance is -1' 'Failed asserting that -1 is equal to 0 or is greater than 0.' 'seed: 1' 'withdraw(amount: '; do
+    echo "$out" | grep -qF "$text" || { echo "$out"; echo "e2e: missing: $text"; exit 1; }
+  done
+}
+
+# $1 is the exit code that the command must give.
+command_gives() {
+  code=0; LEXLEGIS_SEED=1 vendor/bin/lexlegis || code=$?
+  [ "$code" = "$1" ] || { echo "e2e: the command gave $code, not $1"; exit 1; }
+}
+no_law_gives_2() {
+  mv laws all-laws && mkdir laws
+  command_gives 2
+}
+
+echo "== e2e without Laravel"
+dir=$(mktemp -d)
+cp -r tests/e2e/laws tests/e2e/composer.json "$dir"
+cd "$dir"
+composer install --no-interaction --no-progress --quiet
+[ ! -d vendor/laravel ] || { echo "e2e: Laravel was installed"; exit 1; }
+fails_readably 'vendor/bin/phpunit --test-suffix Law.php laws'
+WALLET_FIXED=1 LEXLEGIS_SEED=1 vendor/bin/phpunit --test-suffix Law.php laws
+
+# The command: no law gives 2, the faulty wallet 1, the corrected wallet 0.
+cat > phpunit.xml <<'XML'
+<phpunit bootstrap="vendor/autoload.php">
+  <testsuites><testsuite name="laws"><directory suffix="Law.php">laws</directory></testsuite></testsuites>
+</phpunit>
+XML
+command_gives 1
+export WALLET_FIXED=1
+command_gives 0
+unset WALLET_FIXED
+no_law_gives_2
+
+export COMPOSER_NO_INTERACTION=1
+for laravel in 12 13; do
+  echo "== e2e in a fresh Laravel $laravel project"
+  dir=$(mktemp -d)
+  composer create-project --no-progress --quiet "laravel/laravel:^$laravel.0" "$dir"
+  cd "$dir"
+  php /app/tests/e2e/follow.php /app/doc/guide/install.md /app
+  fails_readably 'sh run-laws.sh'
+  echo "$out"
+  command_gives 1
+  sed -i 's/\$this->balance + 1/$this->balance/' laws/BalanceNeverNegativeLaw.php
+  LEXLEGIS_SEED=1 sh run-laws.sh
+  command_gives 0
+  no_law_gives_2
+done
+IN
