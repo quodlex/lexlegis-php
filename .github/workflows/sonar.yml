@@ -30,6 +30,6 @@ jobs:
           docker compose run --rm --user "$UID_GID" php php -d pcov.enabled=1 vendor/bin/phpunit --coverage-clover coverage.xml --coverage-filter src
           # The container path is /app. The scanner needs the path on the runner.
           sed -i "s#/app/#$GITHUB_WORKSPACE/#g" coverage.xml
-      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
