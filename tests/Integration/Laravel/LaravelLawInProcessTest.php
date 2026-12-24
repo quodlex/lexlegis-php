@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lexlegis\Tests\Integration\Laravel;
 
+use Illuminate\Support\Env;
 use Lexlegis\Internal\LawStopped;
 use Lexlegis\Laravel\Law;
 use PHPUnit\Framework\TestCase;
@@ -16,27 +17,38 @@ final class LaravelLawInProcessTest extends TestCase
 {
     private const VARIABLES = ['APP_BASE_PATH', 'APP_ENV', 'DB_CONNECTION', 'DB_DATABASE'];
 
-    /** @var array<string, string|false> */
+    /** @var array<string, array{0: string|false, 1: ?string, 2: ?string}> getenv(), $_ENV and $_SERVER, each on its own */
     private array $saved = [];
     private string $database;
 
     protected function setUp(): void
     {
         foreach (self::VARIABLES as $name) {
-            $this->saved[$name] = getenv($name);
+            $this->saved[$name] = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
         }
         $this->database = sys_get_temp_dir() . '/lexlegis-inprocess-' . bin2hex(random_bytes(6)) . '.sqlite';
         touch($this->database);
         $this->environment(['APP_BASE_PATH' => dirname(__DIR__, 2) . '/Fixtures/laravel-app', 'APP_ENV' => 'testing',
             'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $this->database]);
+        // Laravel keeps what it read from the environment. Without this, every test would use the file of the first.
+        Env::enablePutenv();
     }
 
     protected function tearDown(): void
     {
-        foreach ($this->saved as $name => $value) {
-            $value === false ? $this->unset($name) : $this->environment([$name => $value]);
+        foreach ($this->saved as $name => [$env, $global, $server]) {
+            $env === false ? putenv($name) : putenv("$name=$env");
+            $global === null ? $_ENV[$name] = null : $_ENV[$name] = $global;
+            $server === null ? $_SERVER[$name] = null : $_SERVER[$name] = $server;
+            if ($global === null) {
+                unset($_ENV[$name]);
+            }
+            if ($server === null) {
+                unset($_SERVER[$name]);
+            }
         }
         @unlink($this->database);
+        Env::enablePutenv();
         // A stop is kept for the rest of the process. No other law may see this one.
         (new \ReflectionProperty(\Lexlegis\Law::class, 'stopped'))->setValue(null, null);
     }
@@ -48,12 +60,6 @@ final class LaravelLawInProcessTest extends TestCase
             putenv("$name=$value");
             $_ENV[$name] = $_SERVER[$name] = $value;
         }
-    }
-
-    private function unset(string $name): void
-    {
-        putenv($name);
-        unset($_ENV[$name], $_SERVER[$name]);
     }
 
     /** @param array<string, mixed> $with connections: list or Throwable; given: Closure */
@@ -114,9 +120,31 @@ final class LaravelLawInProcessTest extends TestCase
         }])->law();
     }
 
+    public function testRowsWrittenDuringTheLawAreRolledBackAfterEachRun(): void
+    {
+        $pdo = new \PDO("sqlite:{$this->database}");
+        $pdo->exec('create table notes (id integer primary key autoincrement)');
+
+        $inside = null;
+        $this->law(['given' => static function () use (&$inside): void {
+            \Illuminate\Support\Facades\DB::statement('insert into notes default values');
+            $inside = \Illuminate\Support\Facades\DB::table('notes')->count();
+        }])->law();
+
+        $this->assertSame(1, $inside);
+
+        $this->assertSame('0', (string) $pdo->query('select count(*) from notes')->fetchColumn());
+    }
+
     public function testRollbackCanBeTurnedOffWithAnEmptyList(): void
     {
-        $this->law(['connections' => []])->law();
+        $pdo = new \PDO("sqlite:{$this->database}");
+        $pdo->exec('create table notes (id integer primary key autoincrement)');
+
+        $this->law(['connections' => [], 'given' => static fn () => \Illuminate\Support\Facades\DB::statement('insert into notes default values')])->law();
+
+        // The control for the test above: with no connection named, the rows stay.
+        $this->assertGreaterThan(0, (int) $pdo->query('select count(*) from notes')->fetchColumn());
     }
 
     public function testAnEnvironmentOtherThanTestingStopsTheLaw(): void
